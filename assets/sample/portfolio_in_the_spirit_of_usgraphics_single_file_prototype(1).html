@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Your Name — Portfolio and Resume</title>
+  <meta name="description" content="A dense, explicit, performance focused portfolio and resume." />
+  <style>
+    /*
+      Philosophy implemented as constraints:
+      - Dense, explicit, flat structure
+      - Expose state and inner workings via a live diagnostics bar
+      - Performance is design: single file, no webfonts, no frameworks
+      - Verbosity over opacity: labels everywhere, table based listings
+      - Ignore trends: monochrome system fonts, high contrast, subtle accent only
+    */
+
+    /* Minimal reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; }
+    img, svg, video { max-width: 100%; height: auto; }
+    :focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Tokens */
+    :root {
+      --bg: #fff;
+      --fg: #0a0a0a;
+      --muted: #666;
+      --line: #ddd;
+      --accent: #0b6cff;
+      --ok: #157a2c;
+      --warn: #955f00;
+      --crit: #9d1c1c;
+
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --maxw: 1080px;
+      --grid-gap: 16px;
+      --space-1: 2px;  /* tight rhythm for density */
+      --space-2: 6px;
+      --space-3: 10px;
+      --space-4: 14px;
+      --space-5: 18px;
+      --space-6: 24px;
+      --radius: 6px;
+      --shadow: 0 1px 0 rgba(0,0,0,0.04), 0 6px 18px rgba(0,0,0,0.06);
+      --code-bg: #f6f8fa;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0c0c0c;
+      --fg: #f0f0f0;
+      --muted: #a5a5a5;
+      --line: #2a2a2a;
+      --accent: #7db0ff;
+      --ok: #58d67b;
+      --warn: #ffb74d;
+      --crit: #ff6b6b;
+      --code-bg: #111416;
+    }
+
+    body { background: var(--bg); color: var(--fg); line-height: 1.35; font-size: 15px; }
+
+    /* Layout */
+    .wrap { max-width: var(--maxw); margin: 0 auto; padding: var(--space-6) var(--space-6); }
+    .grid { display: grid; grid-template-columns: 240px 1fr; gap: var(--grid-gap); }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+    header { display: grid; grid-template-columns: 1fr auto; align-items: end; border-bottom: 1px solid var(--line); padding-bottom: var(--space-4); margin-bottom: var(--space-6); gap: var(--space-4); }
+    header h1 { font-size: 28px; line-height: 1.1; margin: 0; }
+    header small { color: var(--muted); font-family: var(--font-mono); }
+
+    nav { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+    nav a { text-decoration: none; color: var(--fg); border: 1px solid var(--line); padding: 6px 10px; border-radius: var(--radius); box-shadow: var(--shadow); background: rgba(127,127,127,0.04); }
+    nav a:hover { border-color: var(--accent); }
+
+    .sidebar { border-right: 1px solid var(--line); padding-right: var(--space-6); }
+    @media (max-width: 900px) { .sidebar { border-right: 0; padding-right: 0; border-bottom: 1px solid var(--line); padding-bottom: var(--space-6); } }
+
+    .section { margin-bottom: 28px; }
+    .section h2 { font-size: 18px; margin: 0 0 var(--space-3) 0; display: flex; align-items: baseline; gap: 8px; }
+    .section h2 code { font-family: var(--font-mono); font-size: 13px; color: var(--muted); background: var(--code-bg); padding: 2px 6px; border-radius: 4px; }
+
+    .kv { display: grid; grid-template-columns: 120px 1fr; gap: var(--space-3); }
+    .kv dt { color: var(--muted); }
+    .kv dd { margin: 0; }
+
+    .philosophy { font-family: var(--font-mono); background: var(--code-bg); padding: var(--space-4); border-radius: var(--radius); border: 1px solid var(--line); }
+    .philosophy li { margin: 0 0 4px 0; }
+
+    /* Table listing for projects and experience */
+    table { width: 100%; border-collapse: collapse; }
+    thead th { text-align: left; font-weight: 600; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    tbody td { padding: 8px; border-bottom: 1px dashed var(--line); vertical-align: top; }
+    tbody tr:hover { background: rgba(127,127,127,0.06); }
+    .nowrap { white-space: nowrap; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin-bottom: var(--space-3); }
+    .toolbar label { font-family: var(--font-mono); color: var(--muted); }
+    .toolbar input[type="search"] { padding: 6px 8px; border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: var(--radius); }
+    .toolbar .state { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+
+    .badge { font-family: var(--font-mono); font-size: 12px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; }
+
+    /* Diagnostics bar exposes state */
+    .diag { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-size: 12px; padding: 6px var(--space-6); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; z-index: 50; }
+    .diag .metrics { display: flex; flex-wrap: wrap; gap: 8px; }
+    .diag .metrics span { padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line); }
+    .diag .controls { display: flex; gap: 8px; align-items: center; }
+    .btn { padding: 6px 10px; border: 1px solid var(--line); background: rgba(127,127,127,0.04); color: var(--fg); border-radius: var(--radius); cursor: pointer; }
+
+    /* Code block aesthetics */
+    pre, code { font-family: var(--font-mono); }
+    pre { background: var(--code-bg); padding: var(--space-4); border-radius: var(--radius); border: 1px solid var(--line); overflow: auto; }
+
+    /* Footer */
+    footer { margin-top: 40px; border-top: 1px solid var(--line); padding-top: var(--space-4); color: var(--muted); font-family: var(--font-mono); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+
+    /* Print friendly resume */
+    @media print {
+      .diag, nav, .toolbar { display: none !important; }
+      body { background: white; color: black; }
+      a { color: black; text-decoration: none; }
+      .wrap { padding: 0; }
+      header, footer { border: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="diag" role="region" aria-label="Diagnostics and controls">
+    <div class="metrics" id="metrics">
+      <span id="metric-dom">DOM: …</span>
+      <span id="metric-js">JS: ok</span>
+      <span id="metric-theme">Theme: light</span>
+      <span id="metric-rt">RTT: measuring…</span>
+      <span id="metric-ttfb">TTFB: …ms</span>
+    </div>
+    <div class="controls">
+      <button class="btn" id="toggleTheme" aria-pressed="false">Toggle theme</button>
+      <a class="btn" href="#top">Top</a>
+    </div>
+  </div>
+
+  <div class="wrap" id="top">
+    <header>
+      <div>
+        <h1>Lee Keet Men</h1>
+        <small>Kuala Lumpur • keetm.lee@gmail.com • +60122868298 • <a href="https://www.linkedin.com/in/keetlee/" target="_blank" rel="noreferrer">LinkedIn</a> • <a href="https://github.com/K-eet" target="_blank" rel="noreferrer">GitHub</a></small>
+      </div>
+      <nav aria-label="Sections">
+        <a href="#about">About</a>
+        <a href="#work">Work</a>
+        <a href="#projects">Projects</a>
+        <a href="#resume">Resume</a>
+        <a href="#principles">Principles</a>
+      </nav>
+    </header>
+
+    <div class="grid">
+      <aside class="sidebar">
+        <section class="section" id="about">
+          <h2>About <code>explicit.summary</code></h2>
+          <p>One paragraph that states what you do, for whom, the results, and the proof. No fluff. Quantify outcomes. Example: "I design and ship high signal interfaces for data heavy products. Shipped 12 releases in 24 months across analytics and fintech. Cut task time by 28 percent on average."</p>
+          <dl class="kv">
+            <dt>Current</dt><dd>Senior Designer at Example Co</dd>
+            <dt>Focus</dt><dd>Product design, systems, performance minded UI</dd>
+            <dt>Tools</dt><dd>Figma, HTML, CSS, a little JS, Python notebooks for analysis</dd>
+          </dl>
+        </section>
+      </aside>
+
+      <main>
+        <section class="section" id="work">
+          <h2>Selected Work <code>table.index</code></h2>
+          <div class="toolbar" role="region" aria-label="Work filters">
+            <label for="workSearch">Filter</label>
+            <input id="workSearch" type="search" placeholder="type stack, role, year, client" />
+            <span class="state" id="workState">active filter: none</span>
+          </div>
+          <table id="workTable" aria-describedby="workState">
+            <thead>
+              <tr>
+                <th class="nowrap">Year</th>
+                <th>Client or Product</th>
+                <th>Role</th>
+                <th>Outcome</th>
+                <th>Stack</th>
+                <th>Link</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="nowrap">2025</td>
+                <td>QuantFlow Analytics</td>
+                <td>Product Designer</td>
+                <td>Reduced onboarding time by 36 percent</td>
+                <td>Figma, HTMX, Django</td>
+                <td><a href="#" target="_blank" rel="noreferrer">case</a></td>
+              </tr>
+              <tr>
+                <td class="nowrap">2024</td>
+                <td>LedgerPay</td>
+                <td>Design Lead</td>
+                <td>Lifted checkout conversion by 12 percent</td>
+                <td>Figma, Next.js, Node</td>
+                <td><a href="#" target="_blank" rel="noreferrer">case</a></td>
+              </tr>
+              <tr>
+                <td class="nowrap">2023</td>
+                <td>OpsDash</td>
+                <td>IC Designer</td>
+                <td>Cut alert fatigue by 41 percent</td>
+                <td>Figma, Vue, Flask</td>
+                <td><a href="#" target="_blank" rel="noreferrer">case</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="section" id="projects">
+          <h2>Open Source and Experiments <code>dense.catalog</code></h2>
+          <table>
+            <thead>
+              <tr>
+                <th class="nowrap">Year</th>
+                <th>Name</th>
+                <th>Description</th>
+                <th>Link</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="nowrap">2025</td>
+                <td>viewframe</td>
+                <td>HTML first component patterns with progressive enhancement</td>
+                <td><a href="#" target="_blank" rel="noreferrer">repo</a></td>
+              </tr>
+              <tr>
+                <td class="nowrap">2024</td>
+                <td>auditkit</td>
+                <td>Small JS to surface performance hints in UI</td>
+                <td><a href="#" target="_blank" rel="noreferrer">repo</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="section" id="resume">
+          <h2>Resume <code>explicit.detail</code></h2>
+          <details open>
+            <summary><strong>Experience</strong></summary>
+            <table>
+              <thead>
+                <tr>
+                  <th class="nowrap">Period</th>
+                  <th>Company</th>
+                  <th>Role</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="nowrap">2023–Present</td>
+                  <td>Example Co</td>
+                  <td>Senior Product Designer</td>
+                  <td>Design system stewardship, data heavy features</td>
+                </tr>
+                <tr>
+                  <td class="nowrap">2021–2023</td>
+                  <td>Acme</td>
+                  <td>Product Designer</td>
+                  <td>Shipped billing revamp and analytics</td>
+                </tr>
+              </tbody>
+            </table>
+          </details>
+
+          <details>
+            <summary><strong>Education</strong></summary>
+            <ul>
+              <li>B.S. in Human Computer Interaction, University of Somewhere</li>
+            </ul>
+          </details>
+
+          <details>
+            <summary><strong>Skills</strong></summary>
+            <ul>
+              <li>Systems thinking, interface modeling, accessibility, performance budgets</li>
+            </ul>
+          </details>
+        </section>
+      </main>
+    </div>
+
+    <footer>
+      <div>Last updated <time id="lastUpdated"></time></div>
+      <div>Built with HTML and CSS with System Fonts • Single file • No frameworks.</div>
+    </footer>
+  </div>
+
+  <script>
+    // Diagnostics and enhancements kept tiny on purpose
+    const root = document.documentElement;
+    const diagTheme = document.getElementById('metric-theme');
+    const toggleBtn = document.getElementById('toggleTheme');
+
+    function setTheme(mode){
+      root.setAttribute('data-theme', mode);
+      diagTheme.textContent = 'Theme: ' + mode;
+      toggleBtn.setAttribute('aria-pressed', mode === 'dark');
+      try { localStorage.setItem('theme', mode); } catch(e) {}
+    }
+
+    // Initialize theme
+    const preferred = (matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    const saved = (()=>{ try { return localStorage.getItem('theme'); } catch(e){ return null } })();
+    setTheme(saved || preferred);
+
+    toggleBtn.addEventListener('click', () => {
+      const now = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      setTheme(now);
+    });
+
+    // Metrics
+    function updateDomCount(){
+      const scope = document.getElementById('top');
+      document.getElementById('metric-dom').textContent = 'DOM: ' + scope.getElementsByTagName('*').length;
+    }
+    // Scope observer to our container and throttle to idle to avoid heavy work
+    const domScope = document.getElementById('top');
+    let domDirty = true;
+    const domObserver = new MutationObserver(() => { domDirty = true; });
+    domObserver.observe(domScope, { childList: true, subtree: true });
+    const rIC = window.requestIdleCallback || function(cb){ return setTimeout(() => cb({ didTimeout: true }), 1000); };
+    function idleTick(){
+      if (domDirty) { domDirty = false; updateDomCount(); }
+      rIC(idleTick, { timeout: 1000 });
+    }
+    updateDomCount();
+    rIC(idleTick, { timeout: 1000 });
+
+    // RTT estimate with no fetch to avoid work in preview containers
+    (function estimateRTT(){
+      try {
+        const c = navigator.connection;
+        if (c && typeof c.rtt === 'number' && c.rtt > 0) {
+          document.getElementById('metric-rt').textContent = 'RTT: ~' + Math.round(c.rtt) + 'ms';
+        } else {
+          document.getElementById('metric-rt').textContent = 'RTT: n/a';
+        }
+      } catch(e) {
+        document.getElementById('metric-rt').textContent = 'RTT: n/a';
+      }
+    })();
+
+    // Navigation timing
+    window.addEventListener('load', () => {
+      const nav = performance.getEntriesByType('navigation')[0];
+      if (nav) {
+        document.getElementById('metric-ttfb').textContent = 'TTFB: ' + Math.round(nav.responseStart) + 'ms';
+      }
+      document.getElementById('lastUpdated').textContent = new Date().toISOString().slice(0,10);
+    });
+
+    // Work filter
+    const search = document.getElementById('workSearch');
+    const state = document.getElementById('workState');
+    const rows = Array.from(document.querySelectorAll('#workTable tbody tr'));
+    // Pre-index content once to avoid repeated text extraction
+    rows.forEach(tr => { tr.dataset.q = tr.textContent.toLowerCase(); });
+    function applyFilter() {
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      for (const tr of rows) {
+        const match = tr.dataset.q.includes(q);
+        tr.hidden = !match;
+        if (match) shown++;
+      }
+      state.textContent = 'active filter: ' + (q || 'none') + ' • visible: ' + shown + '/' + rows.length;
+    }
+    function debounce(fn, wait){ let t; return function(...args){ clearTimeout(t); t = setTimeout(() => fn.apply(this,args), wait); } }
+    search.addEventListener('input', debounce(applyFilter, 120));
+  </script>
+</body>
+</html>
